@@ -16,17 +16,30 @@ private const val NUM_BASE64_CHAR = 11
 // https://github.com/googlearchive/android-credentials/blob/master/sms-verification/android/app/src/main/java/com/google/samples/smartlock/sms_verify/AppSignatureHelper.java
 class AppSignatureHelper(context: Context) : ContextWrapper(context) {
 
-    fun getAppSignatures(): List<String> {
-        return try {
-            val packageName = packageName
-            val packageManager = packageManager
-            val signatures = packageManager.getPackageInfo(packageName,
-                    PackageManager.GET_SIGNATURES).signatures
-            signatures.mapNotNull { hash(packageName, it.toCharsString()) }
-        } catch (e: PackageManager.NameNotFoundException) {
-            emptyList()
+fun getAppSignatures(): List<String> {
+    return try {
+        val packageName = packageName
+        val packageManager = packageManager
+
+        val packageInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
         }
+
+        val signatures = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            packageInfo.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.signatures
+        } ?: emptyArray()
+
+        signatures.mapNotNull { hash(packageName, it.toCharsString()) }
+
+    } catch (e: PackageManager.NameNotFoundException) {
+        emptyList()
     }
+}
 
     private fun hash(packageName: String, signature: String): String? {
         val appInfo = "$packageName $signature"
